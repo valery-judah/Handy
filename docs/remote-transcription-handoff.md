@@ -22,34 +22,37 @@ Both sides are built into Handy, so one build can act as server or client:
 ## Repository state
 
 - Fork: `https://github.com/valery-judah/Handy`, branch
-  `feat/transcription-server`, on top of upstream `v0.10.1`. Upstream is
+  `feat/transcription-server`, with upstream merged up to `v0.10.3`. Upstream is
   `cjpais/Handy` (remote `origin`). The fork is remote `fork`, over HTTPS; in
   a fresh checkout, add it with
   `git remote add fork https://github.com/valery-judah/Handy.git`.
-- Pushed commits:
-  1. `feat: add a transcription server ...`
-  2. `chore(ci): add unsigned Mac and Windows builds for this fork`
-- The remote client and this document may not be committed yet. Check
-  `git status` and `git log fork/feat/transcription-server`.
+- The server, the client, live dictation and the server's microphone are all
+  committed. Check `git status -sb` for commits not yet pushed to the fork.
+- To take in upstream changes, merge `origin/main` into the branch. New
+  upstream locales lack this branch's strings: `bun run check:translations`
+  lists them, and they get the English text, like the other locales.
 
 ### Where the code is
 
-| File                                                                     | What it holds                                                                                                                                                                                                         |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src-tauri/src/transcription_server.rs`                                  | The server (axum): routes, token check, decoding the upload, transcribing it, its commands and tests                                                                                                                  |
-| `src-tauri/src/remote_transcription.rs`                                  | The client: WAV encoding, the HTTP request, readable errors, the guard against using this computer's own server, its commands and tests                                                                               |
-| `src-tauri/src/remote_live.rs`                                           | Live remote dictation: cuts the recording into phrases at pauses, sends each one, shows or types its text. Its tests include an ignored one that sends recordings to a real server (`HANDY_TEST_WAVS`).               |
-| `src-tauri/src/settings.rs`                                              | `transcription_server_enabled`, `_port` (8765), `_token`; `remote_transcription_enabled`, `_url`, `_token`; and `ServerToken`, a string that `Debug` prints as `[REDACTED]`                                           |
-| `src-tauri/src/actions.rs`                                               | Dictation. `TranscribeAction::start` (line 528 on) skips the local model and live streaming in remote mode. `TranscribeAction::stop` (line 796) sends the recording to the server, and a cancel stops waiting for it. |
-| `src-tauri/src/managers/transcription_jobs.rs`                           | History "transcribe again" and file transcription: line 319 sends the whole recording to the server in remote mode                                                                                                    |
-| `src-tauri/src/managers/transcription.rs`                                | `hold_for_server_request()`: keeps the model loaded while a server request runs                                                                                                                                       |
-| `src-tauri/src/lib.rs`                                                   | Module declarations, `transcription_server::start_at_launch` in `initialize_core_logic`, the 8 commands in `collect_commands!`                                                                                        |
-| `src/components/settings/TranscriptionServer.tsx`                        | Server settings: switch, port, server URL, token, new token                                                                                                                                                           |
-| `src/components/settings/RemoteTranscription.tsx`                        | Client settings: switch, server URL, token (password field), Test Connection                                                                                                                                          |
-| `src/components/settings/advanced/AdvancedSettings.tsx`                  | The two settings groups                                                                                                                                                                                               |
-| `src/stores/settingsStore.ts`                                            | Updaters for the new settings                                                                                                                                                                                         |
-| `src/i18n/locales/*/translation.json`                                    | `settings.advanced.transcriptionServer.*`, `settings.advanced.remoteTranscription.*`, `settings.advanced.groups.server`, `settings.advanced.groups.remote` (English text in every locale)                             |
-| `.github/workflows/fork-build.yml`, `src-tauri/tauri.unsigned.conf.json` | Unsigned fork builds                                                                                                                                                                                                  |
+| File                                                                     | What it holds                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src-tauri/src/transcription_server.rs`                                  | The server (axum): routes, token check, decoding the upload, transcribing it, its commands and tests                                                                                                                                  |
+| `src-tauri/src/remote_transcription.rs`                                  | The client: WAV encoding, the HTTP request, readable errors, the guard against using this computer's own server, its commands and tests                                                                                               |
+| `src-tauri/src/remote_live.rs`                                           | Live remote dictation: cuts the recording into phrases at pauses, sends each one, shows or types its text. Its tests include an ignored one that sends recordings to a real server (`HANDY_TEST_WAVS`).                               |
+| `src-tauri/src/server_microphone.rs`                                     | Server side of dictating with the server's microphone: the start, stop and cancel endpoints                                                                                                                                           |
+| `src-tauri/src/remote_microphone.rs`                                     | Client side of the same: asks the server to record and pastes the text it returns                                                                                                                                                     |
+| `src-tauri/src/sleep_guard.rs`                                           | Keeps a Mac awake while the server runs                                                                                                                                                                                               |
+| `src-tauri/src/settings.rs`                                              | `transcription_server_enabled`, `_port` (8765), `_token`, `_microphone_enabled`; `remote_transcription_enabled`, `_url`, `_token`, `_mode`, `_use_server_microphone`; and `ServerToken`, a string that `Debug` prints as `[REDACTED]` |
+| `src-tauri/src/actions.rs`                                               | Dictation. `TranscribeAction::start` skips the local model and live streaming in remote mode. `TranscribeAction::stop` sends the recording to the server, and a cancel stops waiting for it.                                          |
+| `src-tauri/src/managers/transcription_jobs.rs`                           | History "transcribe again" and file transcription: line 319 sends the whole recording to the server in remote mode                                                                                                                    |
+| `src-tauri/src/managers/transcription.rs`                                | `hold_for_server_request()`: keeps the model loaded while a server request runs                                                                                                                                                       |
+| `src-tauri/src/lib.rs`                                                   | Module declarations, `transcription_server::start_at_launch` in `initialize_core_logic`, the commands in `collect_commands!`                                                                                                          |
+| `src/components/settings/TranscriptionServer.tsx`                        | Server settings: switch, port, server URL, token, your own token, new token, sharing the microphone                                                                                                                                   |
+| `src/components/settings/RemoteTranscription.tsx`                        | Client settings: switch, server URL, token (password field), Text Delivery, the server's microphone, Test Connection                                                                                                                  |
+| `src/components/settings/advanced/AdvancedSettings.tsx`                  | The two settings groups                                                                                                                                                                                                               |
+| `src/stores/settingsStore.ts`                                            | Updaters for the new settings                                                                                                                                                                                                         |
+| `src/i18n/locales/*/translation.json`                                    | `settings.advanced.transcriptionServer.*`, `settings.advanced.remoteTranscription.*`, `settings.advanced.groups.server`, `settings.advanced.groups.remote` (English text in every locale)                                             |
+| `.github/workflows/fork-build.yml`, `src-tauri/tauri.unsigned.conf.json` | Unsigned fork builds                                                                                                                                                                                                                  |
 
 ## Server API
 
@@ -60,7 +63,8 @@ interfaces, port 8765 by default. Plain HTTP.
 
 **Auth:** every endpoint except `/health` needs
 `Authorization: Bearer <token>`. The token is 32 hex characters, created when
-the server is first turned on. A missing or wrong token gets `401`.
+the server is first turned on, or one typed in under Use Your Own Token (at
+least 8 characters, no spaces). A missing or wrong token gets `401`.
 
 | Endpoint                        | Request                                                                                                                                                                                                                       | Response                                                                                               |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -80,6 +84,13 @@ unreadable audio, unsupported `response_format`) or `server_error` (500, or
   post-processing.
 - One request at a time; others wait. Dictation on the server computer goes
   first.
+- Each request is saved to the server's own history, with its recording and
+  text.
+- On a Mac, Handy keeps the computer from sleeping on its own while the server
+  runs, so clients can reach it with the display off. The display can still
+  turn off, and choosing Sleep or closing the lid still puts the Mac to sleep.
+  `pmset -g assertions` lists the request as "Handy transcription server".
+  Windows and Linux follow their own sleep settings.
 - Upload limit 512 MB. Long audio is cut at pauses and transcribed in chunks.
 - The first request after the model was unloaded also loads it (about a
   second for Qwen3-ASR 1.7B on the M4 Max). After that, 5 s of speech takes
@@ -173,20 +184,21 @@ Tested on the Mac:
   `transcribe_with_a_real_server` got the right text back from the running
   server in 1.4 s; a wrong token and a stopped server gave readable errors.
 - `cargo build`, the Rust tests above, `bun run lint`, `bun run build`,
-  `bun run check:translations` and `cargo fmt` all pass.
+  `bun run check:translations`, `cargo fmt` and `cargo clippy` all pass.
+- After the merge of upstream `v0.10.3`: the whole Rust test suite, a release
+  build installed on the Mac, the server's `/health`, the stay-awake request
+  in `pmset`, and a headless transcription on Metal with Canary Qwen 2.5B.
 
 Not tested yet:
 
 - Dictation in remote mode from start to finish. One computer can't be its
   own server (see above), so this needs the Windows PC or another computer.
 - The two settings sections on screen.
-- The Windows build. The first Fork Build run built only the server.
-- `cargo clippy`, which isn't installed on the Mac.
+- The Windows build after the merge of upstream `v0.10.3`.
 
 ## Next steps
 
-1. Commit the client and push the branch to the fork (see "Builds on GitHub
-   Actions").
+1. Push the branch to the fork (see "Builds on GitHub Actions").
 2. Install the Windows build from that run on the Windows PC. First-run
    onboarding still asks for a model: pick the smallest (Canary 180M).
 3. On the Mac, turn on Transcription Server and copy its URL and token. On
@@ -211,13 +223,7 @@ Later, if wanted:
 
 ### On the Mac (macOS, Apple Silicon)
 
-This setup avoids installing tools system-wide:
-
-- Bun is in `.tools.local/` (ignored by git). Put it first on `PATH`:
-  `export PATH="$PWD/.tools.local/node_modules/.bin:$PATH"`.
-- `rustfmt` and `clippy` aren't installed locally. Run `cargo fmt` in the
-  Rust dev container image:
-  `docker run --rm -v "$PWD":/w -w /w/src-tauri mcr.microsoft.com/devcontainers/rust:2-1-trixie cargo fmt`.
+- Bun and CMake come from Homebrew; `rustfmt` and `clippy` from rustup.
 - Rust builds need `CMAKE_POLICY_VERSION_MINIMUM=3.5`.
 
 ```bash
@@ -236,9 +242,11 @@ bun run lint && bun run build && bun run check:translations
 CMAKE_POLICY_VERSION_MINIMUM=3.5 bun run tauri dev
 ```
 
-`src/bindings.ts` is generated. After changing Rust commands or settings,
-run the debug binary once; `--list-models` writes the bindings and exits
-without opening a window:
+`src/bindings.ts` is generated. After changing Rust commands or settings, or
+merging upstream, run `cargo build`, then the debug binary once;
+`--list-models` writes the bindings and exits without opening a window.
+`cargo check` and `cargo test` don't rebuild that binary, and an old one
+writes outdated bindings:
 
 ```bash
 cd src-tauri && ./target/debug/handy --list-models
@@ -265,6 +273,18 @@ server alone with:
 curl -H "Authorization: Bearer $TOKEN" -F file=@speech.wav http://192.168.0.21:8765/v1/audio/transcriptions
 ```
 
+**Installing a release build on the Mac:**
+
+```bash
+CMAKE_POLICY_VERSION_MINIMUM=3.5 bun run tauri build --bundles app --config src-tauri/tauri.unsigned.conf.json
+```
+
+Quit Handy and replace `/Applications/Handy.app` with
+`src-tauri/target/release/bundle/macos/Handy.app`. The build is ad-hoc signed,
+so macOS treats each one as a new app and drops its Microphone and
+Accessibility permissions. Grant both again. If Handy already looks on under
+Accessibility, remove it there and add it back.
+
 ### Builds on GitHub Actions
 
 Every push to `feat/transcription-server` runs `Fork Build`
@@ -274,6 +294,13 @@ Every push to `feat/transcription-server` runs `Fork Build`
 and updater signatures, and points the updater at the fork's releases so a
 build never offers to replace itself with upstream Handy. A build takes
 20–40 minutes, and a new push cancels the run in progress.
+
+The macOS job has failed on every finished run so far: the app compiles, then
+bundling stops at `security import`, because the fork has no Apple
+certificate. Until that's fixed, a run shows as failed even when the Windows
+job passes and its installers are fine. Build the Mac app locally instead.
+The Windows installers are also on the fork's releases page, as
+`v0.10.1-remote.*`.
 
 The local SSH key belongs to another GitHub account, so push over HTTPS with
 the `gh` login:
@@ -309,11 +336,11 @@ anyway".
 
 - With Remote Transcription on and the Mac's server on, dictating on the
   Windows PC pastes the Mac's transcription.
-- With the Mac asleep or unreachable, dictation shows "Transcription Failed"
+- With the Mac put to sleep or unreachable, dictation shows "Transcription Failed"
   with a reason, and "transcribe again" in History works once the Mac is
   back.
 - With Remote Transcription off, Handy on Windows works exactly as before.
-- The Fork Build run for the latest commit passes on both platforms.
+- The Fork Build run for the latest commit passes on both platforms (macOS doesn't yet).
 
 ## Prompt to start a coding agent
 
