@@ -40,6 +40,7 @@ use crate::language_detection::LanguageDecision;
 use crate::managers::history::HistoryManager;
 use crate::managers::transcription::{panic_payload_message, ChunkControl, TranscriptionManager};
 use crate::settings::{self, ServerToken};
+use crate::sleep_guard::SleepGuard;
 
 /// Largest upload accepted. An hour of 16 kHz 16-bit WAV is ~115 MB.
 const MAX_UPLOAD_BYTES: usize = 512 * 1024 * 1024;
@@ -56,6 +57,9 @@ pub struct TranscriptionServer {
 struct Running {
     port: u16,
     shutdown: oneshot::Sender<()>,
+    /// Keeps the computer awake while the server is up, so clients can reach
+    /// it with the display off. Dropped, and released, when the server stops.
+    _awake: Option<SleepGuard>,
 }
 
 impl TranscriptionServer {
@@ -102,7 +106,15 @@ pub async fn sync(app: &AppHandle) -> Result<(), String> {
 
     let listener = bind(port)?;
     let (shutdown, stopped) = oneshot::channel();
-    *server.lock() = Some(Running { port, shutdown });
+    let awake = SleepGuard::acquire("Handy transcription server");
+    if awake.is_some() {
+        info!("Keeping this computer awake while the transcription server runs");
+    }
+    *server.lock() = Some(Running {
+        port,
+        shutdown,
+        _awake: awake,
+    });
 
     let state = ServerState {
         app: app.clone(),
