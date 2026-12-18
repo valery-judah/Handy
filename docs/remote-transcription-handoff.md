@@ -295,12 +295,12 @@ and updater signatures, and points the updater at the fork's releases so a
 build never offers to replace itself with upstream Handy. A build takes
 20–40 minutes, and a new push cancels the run in progress.
 
-The macOS job has failed on every finished run so far: the app compiles, then
-bundling stops at `security import`, because the fork has no Apple
-certificate. Until that's fixed, a run shows as failed even when the Windows
-job passes and its installers are fine. Build the Mac app locally instead.
-The Windows installers are also on the fork's releases page, as
-`v0.10.1-remote.*`.
+The macOS build is ad-hoc signed, like a local build. Its Apple signing and
+notarization variables reach the Tauri step only from the certificate steps
+in `build.yml`, which run only for signed builds. Tauri treats a variable set
+to an empty string as set, so before this it tried to import an empty
+certificate and failed every macOS run. The Windows installers are also on the
+fork's releases page, as `v0.10.1-remote.*`.
 
 The local SSH key belongs to another GitHub account, so push over HTTPS with
 the `gh` login:
@@ -340,7 +340,7 @@ anyway".
   with a reason, and "transcribe again" in History works once the Mac is
   back.
 - With Remote Transcription off, Handy on Windows works exactly as before.
-- The Fork Build run for the latest commit passes on both platforms (macOS doesn't yet).
+- The Fork Build run for the latest commit passes on both platforms.
 
 ## Prompt to start a coding agent
 
